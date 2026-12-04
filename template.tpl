@@ -118,6 +118,10 @@ ___TEMPLATE_PARAMETERS___
         "displayValue": "LinkedIn Ads Conversions API"
       },
       {
+        "value": "magellanAIEvent",
+        "displayValue": "Magellan AI"
+      },
+      {
         "value": "mediaAlphaEvent",
         "displayValue": "MediaAlpha"
       },
@@ -648,6 +652,11 @@ ___TEMPLATE_PARAMETERS___
       {
         "paramName": "tagType",
         "paramValue": "linkedInAdsCAPIEvent",
+        "type": "EQUALS"
+      },
+      {
+        "paramName": "tagType",
+        "paramValue": "magellanAIEvent",
         "type": "EQUALS"
       },
       {
@@ -2361,6 +2370,11 @@ ___TEMPLATE_PARAMETERS___
       },
       {
         "paramName": "tagType",
+        "paramValue": "magellanAIEvent",
+        "type": "EQUALS"
+      },
+      {
+        "paramName": "tagType",
         "paramValue": "mediaAlphaEvent",
         "type": "EQUALS"
       },
@@ -2635,6 +2649,10 @@ ___TEMPLATE_PARAMETERS___
             {
               "value": "LinkedIn Ads Conversions API",
               "displayValue": "LinkedIn Ads Conversions API"
+            },
+            {
+              "value": "Magellan AI",
+              "displayValue": "Magellan AI"
             },
             {
               "value": "MediaAlpha",
@@ -3090,6 +3108,9 @@ const processEvent = () => {
       break;
     case "mediaAlphaEvent":
       processMediaAlphaEvent();
+      break;
+    case "magellanAIEvent":
+      processMagellanAIEvent();
       break;
     case "amazonAdsEventsApiEvent":
       processAmazonAdsEventsApiEvent();
@@ -3997,6 +4018,15 @@ const processMediaAlphaEvent = () => {
     const mediaAlphaSDKKey = "MediaAlpha";
 
     const options = generateOptions(mediaAlphaSDKKey);
+    const props = parseSimpleTable(data.commonEventProperties || []);
+    track(data.commonEventName, props, options);
+    data.gtmOnSuccess();
+  };
+
+const processMagellanAIEvent = () => {
+    const magellanAISDKKey = "Magellan AI";
+
+    const options = generateOptions(magellanAISDKKey);
     const props = parseSimpleTable(data.commonEventProperties || []);
     track(data.commonEventName, props, options);
     data.gtmOnSuccess();

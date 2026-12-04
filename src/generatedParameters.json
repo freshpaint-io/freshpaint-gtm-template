@@ -89,6 +89,10 @@
         "displayValue": "LinkedIn Ads Conversions API"
       },
       {
+        "value": "magellanAIEvent",
+        "displayValue": "Magellan AI"
+      },
+      {
         "value": "mediaAlphaEvent",
         "displayValue": "MediaAlpha"
       },
@@ -619,6 +623,11 @@
       {
         "paramName": "tagType",
         "paramValue": "linkedInAdsCAPIEvent",
+        "type": "EQUALS"
+      },
+      {
+        "paramName": "tagType",
+        "paramValue": "magellanAIEvent",
         "type": "EQUALS"
       },
       {
@@ -2332,6 +2341,11 @@
       },
       {
         "paramName": "tagType",
+        "paramValue": "magellanAIEvent",
+        "type": "EQUALS"
+      },
+      {
+        "paramName": "tagType",
         "paramValue": "mediaAlphaEvent",
         "type": "EQUALS"
       },
@@ -2606,6 +2620,10 @@
             {
               "value": "LinkedIn Ads Conversions API",
               "displayValue": "LinkedIn Ads Conversions API"
+            },
+            {
+              "value": "Magellan AI",
+              "displayValue": "Magellan AI"
             },
             {
               "value": "MediaAlpha",

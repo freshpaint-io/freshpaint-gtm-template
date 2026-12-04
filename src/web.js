@@ -262,6 +262,9 @@ const processEvent = () => {
     case "mediaAlphaEvent":
       processMediaAlphaEvent();
       break;
+    case "magellanAIEvent":
+      processMagellanAIEvent();
+      break;
     case "amazonAdsEventsApiEvent":
       processAmazonAdsEventsApiEvent();
       break;
@@ -1168,6 +1171,15 @@ const processMediaAlphaEvent = () => {
     const mediaAlphaSDKKey = "MediaAlpha";
 
     const options = generateOptions(mediaAlphaSDKKey);
+    const props = parseSimpleTable(data.commonEventProperties || []);
+    track(data.commonEventName, props, options);
+    data.gtmOnSuccess();
+  };
+
+const processMagellanAIEvent = () => {
+    const magellanAISDKKey = "Magellan AI";
+
+    const options = generateOptions(magellanAISDKKey);
     const props = parseSimpleTable(data.commonEventProperties || []);
     track(data.commonEventName, props, options);
     data.gtmOnSuccess();
