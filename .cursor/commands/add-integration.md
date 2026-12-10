@@ -17,7 +17,7 @@ See @src/README.md for full details. This command will:
 5. Run `npm run build` to regenerate `template.tpl`
 6. Print post-run instructions
 
-Before you start, check "Other repositories" in @src/README.md. The destination must already be live in `perfalytics`, and the SDK key must match its `DestType` string.
+Before you start, check "Other repositories" in @src/README.md. The destination must already be live in `perfalytics`, and the SDK key must match its `DestType` string. That section also links the guides in `perfalytics-js` and `fp_data_pipeline`.
 
 Reference similar integrations: `basis.ts`, `snapchat.ts`, `spotifyCAPI.ts`
 
