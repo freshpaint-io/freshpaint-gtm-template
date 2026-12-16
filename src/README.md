@@ -43,6 +43,7 @@ A GTM tag only works for a destination that the backend already supports. A new 
   - The SDK key in `web.js` and the value in `trackDestinationSelectItems` must exactly match the destination's `DestType` string in `back/models/destination_type.go`.
   - Use `commonInstanceId()` only when `back/models/destinations/destination_factory.go` sets `InstanceName` for the destination. Otherwise the Instance ID cannot match any instance.
 - **`freshpaint-io/perfalytics-js`**: if the destination attributes conversions with a landing-page click ID, the SDK must capture that URL parameter. Follow `.agents/skills/add-ad-click-id/SKILL.md` in that repository.
+- **`freshpaint-io/fp_data_pipeline`**: every new destination type needs a category in dbt, and an ad destination also needs Insights seed rows. Follow `.agents/skills/add-destination/SKILL.md` in that repository. The GTM tag does not depend on it.
 
 ### Updating `template.tpl`
 
