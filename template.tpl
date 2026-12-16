@@ -3231,12 +3231,12 @@ const processInit = () => {
 };
 
 const processConsentInit = () => {
-  // The SDK stores the GCM state it sent in the cookie's data.gcm, which follows the customer's
-  // category-to-signal mapping. The template can't see that mapping, so it only derives signals from the
-  // cookie's categories, using the default mapping, for a cookie the SDK wrote before it stored data.gcm.
-  // data.gcm can be stale when the consent config was republished with a new revision since the visitor's last
-  // page view, so tags always wait for the SDK's page-load update.
-  const fpcmCookie = getCookieValues('fpconsent');
+  // The SDK writes a host-only `fpconsent` mirror carrying `data.scope = 'host'` and `data.gcm`
+  // alongside its environment-scoped consent cookie. Multiple `fpconsent` cookies may be visible
+  // when a legacy root-domain cookie coexists with the host-only mirror, so scan all returned
+  // values and apply only the host-scoped entry. When no host-scoped entry is present, fail
+  // closed to denied defaults and wait for the SDK's page-load update.
+  const fpcmCookies = getCookieValues('fpconsent');
 
   let consentState = {
     'ad_storage': 'denied',
@@ -3248,30 +3248,42 @@ const processConsentInit = () => {
     'ad_personalization': 'denied',
   };
 
-  if (fpcmCookie && fpcmCookie.length > 0) {
-    const cookieData = JSON.parse(fpcmCookie[0]);
-    const storedGCMState = cookieData && getType(cookieData.data) === 'object' ? cookieData.data.gcm : undefined;
-    if (cookieData && getType(cookieData.categories) === 'array') {
-      if (getType(storedGCMState) === 'object') {
-        for (let signal in consentState) {
-          const value = storedGCMState[signal];
-          if (value === 'granted' || value === 'denied') {
-            consentState[signal] = value;
-          }
+  let hostScopedCookieData;
+  if (fpcmCookies) {
+    for (let i = 0; i < fpcmCookies.length; i++) {
+      const parsed = JSON.parse(fpcmCookies[i]);
+      if (
+        getType(parsed) === 'object' &&
+        getType(parsed.data) === 'object' &&
+        parsed.data.scope === 'host'
+      ) {
+        hostScopedCookieData = parsed;
+        break;
+      }
+    }
+  }
+
+  if (hostScopedCookieData) {
+    const storedGCMState = hostScopedCookieData.data.gcm;
+    if (getType(storedGCMState) === 'object') {
+      for (let signal in consentState) {
+        const value = storedGCMState[signal];
+        if (value === 'granted' || value === 'denied') {
+          consentState[signal] = value;
         }
-      } else {
-        const categories = cookieData.categories;
-        for (let i = 0; i < categories.length; i++) {
-          const cat = getType(categories[i]) === 'string' ? categories[i].toLowerCase() : '';
-          if (cat === 'marketing') {
-            consentState.ad_storage = 'granted';
-            consentState.ad_user_data = 'granted';
-            consentState.ad_personalization = 'granted';
-          } else if (cat === 'analytics') {
-            consentState.analytics_storage = 'granted';
-          } else if (cat === 'personalization') {
-            consentState.personalization_storage = 'granted';
-          }
+      }
+    } else if (getType(hostScopedCookieData.categories) === 'array') {
+      const categories = hostScopedCookieData.categories;
+      for (let i = 0; i < categories.length; i++) {
+        const cat = getType(categories[i]) === 'string' ? categories[i].toLowerCase() : '';
+        if (cat === 'marketing') {
+          consentState.ad_storage = 'granted';
+          consentState.ad_user_data = 'granted';
+          consentState.ad_personalization = 'granted';
+        } else if (cat === 'analytics') {
+          consentState.analytics_storage = 'granted';
+        } else if (cat === 'personalization') {
+          consentState.personalization_storage = 'granted';
         }
       }
     }
@@ -5253,19 +5265,31 @@ ___TESTS___
 scenarios:
 - name: Consent init with no consent cookie denies optional signals and waits for the SDK
   code: |-
-    mockConsentCookie(undefined);
+    mockConsentCookies([]);
 
     runCode(consentInitData);
 
     assertApi('setDefaultConsentState').wasCalledWith(deniedAwaitingSDK);
     assertApi('gtagSet').wasCalledWith('ads_data_redaction', true);
     assertApi('gtmOnSuccess').wasCalled();
-- name: Consent init derives signals from the categories of a cookie without data[gcm]
+- name: Consent init fails closed on untagged legacy cookies without host scope
   code: |-
-    mockConsentCookie(JSON.stringify({
-      categories: ['Essential', 'Analytics', 'Marketing'],
-      data: null,
-    }));
+    mockConsentCookies([legacyGrantedCookie]);
+
+    runCode(consentInitData);
+
+    assertApi('setDefaultConsentState').wasCalledWith(deniedAwaitingSDK);
+    assertApi('gtmOnSuccess').wasCalled();
+- name: Consent init derives signals from categories of a host-scoped cookie without data[gcm]
+  code: |-
+    mockConsentCookies([
+      JSON.stringify({
+        categories: ['Essential', 'Analytics', 'Marketing'],
+        data: {
+          scope: 'host',
+        },
+      }),
+    ]);
 
     runCode(consentInitData);
 
@@ -5280,22 +5304,25 @@ scenarios:
       wait_for_update: 1000,
     });
     assertApi('gtmOnSuccess').wasCalled();
-- name: Consent init sets the GCM state the SDK stored and waits for the SDK
+- name: Consent init sets the GCM state from a host-scoped cookie and waits for the SDK
   code: |-
-    mockConsentCookie(JSON.stringify({
-      categories: ['essential', 'analytics', 'marketing'],
-      data: {
-        gcm: {
-          ad_storage: 'granted',
-          ad_user_data: 'granted',
-          ad_personalization: 'denied',
-          analytics_storage: 'granted',
-          personalization_storage: 'denied',
-          functionality_storage: 'granted',
-          security_storage: 'granted',
+    mockConsentCookies([
+      JSON.stringify({
+        categories: ['essential', 'analytics', 'marketing'],
+        data: {
+          scope: 'host',
+          gcm: {
+            ad_storage: 'granted',
+            ad_user_data: 'granted',
+            ad_personalization: 'denied',
+            analytics_storage: 'granted',
+            personalization_storage: 'denied',
+            functionality_storage: 'granted',
+            security_storage: 'granted',
+          },
         },
-      },
-    }));
+      }),
+    ]);
 
     runCode(consentInitData);
 
@@ -5310,18 +5337,37 @@ scenarios:
       wait_for_update: 1000,
     });
     assertApi('gtmOnSuccess').wasCalled();
+- name: Consent init selects the host-scoped cookie when an untagged legacy cookie precedes it
+  code: |-
+    mockConsentCookies([legacyGrantedCookie, hostAnalyticsCookie]);
+
+    runCode(consentInitData);
+
+    assertApi('setDefaultConsentState').wasCalledWith(analyticsOnlyAwaitingSDK);
+    assertApi('gtmOnSuccess').wasCalled();
+- name: Consent init selects the host-scoped cookie when an untagged legacy cookie follows it
+  code: |-
+    mockConsentCookies([hostAnalyticsCookie, legacyGrantedCookie]);
+
+    runCode(consentInitData);
+
+    assertApi('setDefaultConsentState').wasCalledWith(analyticsOnlyAwaitingSDK);
+    assertApi('gtmOnSuccess').wasCalled();
 - name: Consent init keeps the default for stored signals that are missing or invalid
   code: |-
-    mockConsentCookie(JSON.stringify({
-      categories: ['essential', 'marketing'],
-      data: {
-        gcm: {
-          ad_storage: 'granted',
-          ad_personalization: 'yes',
-          security_storage: 'denied',
+    mockConsentCookies([
+      JSON.stringify({
+        categories: ['essential', 'marketing'],
+        data: {
+          scope: 'host',
+          gcm: {
+            ad_storage: 'granted',
+            ad_personalization: 'yes',
+            security_storage: 'denied',
+          },
         },
-      },
-    }));
+      }),
+    ]);
 
     runCode(consentInitData);
 
@@ -5335,13 +5381,21 @@ scenarios:
       ad_personalization: 'denied',
       wait_for_update: 1000,
     });
-- name: Consent init treats a malformed cookie as no consent
+- name: Consent init treats a malformed cookie as no consent and skips malformed entries
   code: |-
-    mockConsentCookie('not json');
+    mockConsentCookies(['not json']);
 
     runCode(consentInitData);
 
     assertApi('setDefaultConsentState').wasCalledWith(deniedAwaitingSDK);
+    assertApi('gtmOnSuccess').wasCalled();
+- name: Consent init skips a malformed cookie to read a subsequent host-scoped cookie
+  code: |-
+    mockConsentCookies(['not json', hostAnalyticsCookie]);
+
+    runCode(consentInitData);
+
+    assertApi('setDefaultConsentState').wasCalledWith(analyticsOnlyAwaitingSDK);
     assertApi('gtmOnSuccess').wasCalled();
 setup: |-
   const JSON = require('JSON');
@@ -5359,10 +5413,52 @@ setup: |-
     wait_for_update: 1000,
   };
 
-  const mockConsentCookie = (value) => {
+  const analyticsOnlyAwaitingSDK = {
+    ad_storage: 'denied',
+    analytics_storage: 'granted',
+    functionality_storage: 'granted',
+    personalization_storage: 'denied',
+    security_storage: 'granted',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied',
+    wait_for_update: 1000,
+  };
+
+  const legacyGrantedCookie = JSON.stringify({
+    categories: ['essential', 'analytics', 'marketing'],
+    data: {
+      gcm: {
+        ad_storage: 'granted',
+        ad_user_data: 'granted',
+        ad_personalization: 'granted',
+        analytics_storage: 'granted',
+        personalization_storage: 'granted',
+        functionality_storage: 'granted',
+        security_storage: 'granted',
+      },
+    },
+  });
+
+  const hostAnalyticsCookie = JSON.stringify({
+    categories: ['essential', 'analytics'],
+    data: {
+      scope: 'host',
+      gcm: {
+        ad_storage: 'denied',
+        ad_user_data: 'denied',
+        ad_personalization: 'denied',
+        analytics_storage: 'granted',
+        personalization_storage: 'denied',
+        functionality_storage: 'granted',
+        security_storage: 'granted',
+      },
+    },
+  });
+
+  const mockConsentCookies = (values) => {
     mock('getCookieValues', (name) => {
-      if (name === 'fpconsent' && value !== undefined) {
-        return [value];
+      if (name === 'fpconsent') {
+        return values;
       }
       return [];
     });
