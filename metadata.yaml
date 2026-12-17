@@ -1,5 +1,5 @@
 homepage: 'https://freshpaint.io'
 documentation: 'https://documentation.freshpaint.io/integrations/google-tag-manager-integration'
 versions:
-  - sha: 892f2b4977c6eb0dadee024732bd2d35e3b3800f
-    changeNotes: Add support for Magellan AI destination
+  - sha: 39e9fd53df559c0de77ca440c9f1677784c4d8a4
+    changeNotes: Read host-scoped fpconsent cookie for pre-SDK Google Consent Mode defaults
